@@ -49,7 +49,7 @@ function Login() {
       if (!err.response) {
         // CASE 1: Network Error or CORS
         // (The browser blocked the response, so err.response is undefined)
-        errorMessage = "Network Error: Server is unreachable or CORS issue.";
+        errorMessage = "Network Error: Server is unreachable.";
       }
       else if (err.response.status === 500) {
         // CASE 2: Server Crash

@@ -279,6 +279,8 @@ const Driver = () => {
               onClose={handleCloseModal}
               onToggleStatus={() => handleToggleStatus(selectedDriver)}
               isUpdating={toggleStatusMutation.isPending}
+              onRefresh={handleRefresh}
+              isRefreshing={isRefreshing}
             />
           </div>
         </div>
