@@ -26,40 +26,92 @@ function EditDriver({ driver, onClose }) {
 
   // State for file uploads
   const [files, setFiles] = useState({
+    profile_img: null,
     license_img: null,
     nin_img: null
   });
 
   // Preview URLs for new uploads
   const [previews, setPreviews] = useState({
+    profile_img: driver.profile_img_url || null,
     license_img: driver.lincense_img_url || null,
     nin_img: driver.nin_img_url || null
   });
 
+  // State for uploaded URLs
+  const [uploadedUrls, setUploadedUrls] = useState({
+    profile_img_url: null,
+    lincense_img_url: null,
+    nin_img_url: null
+  });
+
+  // Function to upload a single file
+  const uploadFile = async (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    try {
+      const response = await api.post('/v1/upload/', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      return response.data.url;
+    } catch (error) {
+      console.error('File upload failed:', error);
+      throw error;
+    }
+  };
+
   // Mutation to update driver
   const updateMutation = useMutation({
     mutationFn: async (submitData) => {
-      // Create FormData object to handle both text and files
-      const data = new FormData();
+      // Upload files first if any exist
+      const urlsToUpdate = { ...uploadedUrls };
       
-      // Append all text fields
-      Object.keys(formData).forEach(key => {
-        if (formData[key] !== null && formData[key] !== undefined) {
-          data.append(key, formData[key]);
+      if (files.profile_img) {
+        try {
+          urlsToUpdate.profile_img_url = await uploadFile(files.profile_img);
+        } catch (error) {
+          toast.error('Failed to upload profile image');
+          throw error;
+        }
+      }
+      
+      if (files.license_img) {
+        try {
+          urlsToUpdate.lincense_img_url = await uploadFile(files.license_img);
+        } catch (error) {
+          toast.error('Failed to upload license image');
+          throw error;
+        }
+      }
+      
+      if (files.nin_img) {
+        try {
+          urlsToUpdate.nin_img_url = await uploadFile(files.nin_img);
+        } catch (error) {
+          toast.error('Failed to upload NIN image');
+          throw error;
+        }
+      }
+
+      // Prepare update data with form data and uploaded URLs
+      const updateData = {
+        ...formData,
+        ...urlsToUpdate
+      };
+
+      // Remove any null/undefined values
+      Object.keys(updateData).forEach(key => {
+        if (updateData[key] === null || updateData[key] === undefined || updateData[key] === '') {
+          delete updateData[key];
         }
       });
 
-      // Append files if they exist
-      if (files.license_img) {
-        data.append('license_img', files.license_img);
-      }
-      if (files.nin_img) {
-        data.append('nin_img', files.nin_img);
-      }
-
-      const response = await api.put(`/v1/admin/driver/${driver.id}/update`, data, {
+      const response = await api.put(`/v1/admin/driver/${driver.id}/update`, updateData, {
         headers: {
-          'Content-Type': 'multipart/form-data',
+          'Content-Type': 'application/json',
         },
       });
       return response.data;
@@ -87,6 +139,19 @@ function EditDriver({ driver, onClose }) {
       // Create local preview URL
       const objectUrl = URL.createObjectURL(file);
       setPreviews(prev => ({ ...prev, [type]: objectUrl }));
+    }
+  };
+
+  const handleRemoveImage = (type) => {
+    setFiles(prev => ({ ...prev, [type]: null }));
+    setPreviews(prev => ({ ...prev, [type]: null }));
+    // Clear uploaded URL for this type
+    if (type === 'profile_img') {
+      setUploadedUrls(prev => ({ ...prev, profile_img_url: null }));
+    } else if (type === 'license_img') {
+      setUploadedUrls(prev => ({ ...prev, lincense_img_url: null }));
+    } else if (type === 'nin_img') {
+      setUploadedUrls(prev => ({ ...prev, nin_img_url: null }));
     }
   };
 
@@ -212,6 +277,43 @@ function EditDriver({ driver, onClose }) {
                 </div>
               </div>
 
+              {/* Profile Image Upload */}
+              <div className="mb-6">
+                <label className="text-sm font-medium text-gray-700 mb-3 block">Profile Image</label>
+                <div className="flex justify-center">
+                  <div className="border border-gray-300 rounded-lg p-3 bg-gray-50 relative group w-32 h-32">
+                    {previews.profile_img ? (
+                      <div className="relative h-full w-full rounded-full overflow-hidden">
+                        <img src={previews.profile_img} alt="Profile Preview" className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-full">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage('profile_img')}
+                            className="text-white text-xs font-medium bg-red-500 px-2 py-1 rounded hover:bg-red-600"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="h-full w-full border-2 border-dashed border-gray-300 rounded-full flex flex-col items-center justify-center text-gray-400 bg-white group-hover:border-blue-400 group-hover:text-blue-500 transition-colors">
+                        <svg className="w-6 h-6 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                        <span className="text-xs">Add Photo</span>
+                      </div>
+                    )}
+                    <input 
+                      type="file" 
+                      accept="image/*" 
+                      onChange={(e) => handleFileChange(e, 'profile_img')}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer rounded-full"
+                      title="Upload Profile Image"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* Document Uploads */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-4">
                 {/* License Upload */}
@@ -222,7 +324,16 @@ function EditDriver({ driver, onClose }) {
                       <div className="relative h-32 w-full rounded overflow-hidden">
                         <img src={previews.license_img} alt="License Preview" className="w-full h-full object-cover" />
                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          <span className="text-white text-sm font-medium">Click to change</span>
+                          <div className="flex gap-2">
+                            <span className="text-white text-sm font-medium">Click to change</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage('license_img')}
+                              className="text-white text-xs font-medium bg-red-500 px-2 py-1 rounded hover:bg-red-600"
+                            >
+                              Remove
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ) : (
@@ -251,7 +362,16 @@ function EditDriver({ driver, onClose }) {
                       <div className="relative h-32 w-full rounded overflow-hidden">
                         <img src={previews.nin_img} alt="NIN Preview" className="w-full h-full object-cover" />
                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          <span className="text-white text-sm font-medium">Click to change</span>
+                          <div className="flex gap-2">
+                            <span className="text-white text-sm font-medium">Click to change</span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage('nin_img')}
+                              className="text-white text-xs font-medium bg-red-500 px-2 py-1 rounded hover:bg-red-600"
+                            >
+                              Remove
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ) : (
